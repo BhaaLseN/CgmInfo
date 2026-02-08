@@ -8,6 +8,7 @@ using CgmInfo.Commands.GraphicalPrimitives;
 using CgmInfo.Commands.MetafileDescriptor;
 using CgmInfo.Commands.PictureDescriptor;
 using CgmInfo.Traversal;
+using CgmInfo.Utilities;
 using CgmInfoGui.Visuals;
 
 namespace CgmInfoGui.Traversal;
@@ -30,6 +31,12 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     public override void AcceptPictureDescriptorVdcExtent(VdcExtent vdcExtent, GraphicalElementContext parameter)
     {
         parameter.SetMaximumExtent(vdcExtent.FirstCorner.ToPoint(), vdcExtent.SecondCorner.ToPoint());
+
+        var orientationMatrix = Matrix.CreateScale(
+            vdcExtent.FirstCorner.X < vdcExtent.SecondCorner.X ? 1.0 : -1.0,
+            vdcExtent.FirstCorner.Y < vdcExtent.SecondCorner.Y ? -1.0 : 1.0);
+
+        parameter.PushTransform(orientationMatrix);
     }
 
     public override void AcceptAttributeLineColor(LineColor lineColor, GraphicalElementContext parameter)
@@ -65,6 +72,10 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     public override void AcceptAttributeCharacterHeight(CharacterHeight characterHeight, GraphicalElementContext parameter)
     {
         parameter.TextAttributes.CharacterHeight = characterHeight.Height;
+    }
+    public override void AcceptAttributeCharacterOrientation(CharacterOrientation characterOrientation, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes.CharacterOrientation = new MetafileMatrix(characterOrientation.Base.X, characterOrientation.Base.Y, -characterOrientation.Up.X, -characterOrientation.Up.Y, 0, 0);
     }
     public override void AcceptAttributeCharacterSpacing(CharacterSpacing characterSpacing, GraphicalElementContext parameter)
     {
@@ -145,7 +156,7 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
 
     public override void AcceptGraphicalPrimitiveText(TextCommand text, GraphicalElementContext parameter)
     {
-        var textVisual = new TextVisual(text.Text, text.Position.ToPoint(), parameter.TextAttributes.GetFontFamily(), parameter.TextAttributes.GetFontSize(), parameter.TextAttributes.TextColor);
+        var textVisual = new TextVisual(text.Text, text.Position.ToPoint(), parameter.TextAttributes.GetFontFamily(), parameter.TextAttributes.GetFontSize(), parameter.TextAttributes.TextColor, parameter.TextAttributes.CharacterOrientation);
         parameter.IncreaseBounds(text.Position.ToPoint());
         if (text.Final == FinalFlag.Final)
             parameter.FinalizeText(textVisual);
@@ -168,7 +179,7 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     }
     public override void AcceptGraphicalPrimitiveRestrictedText(RestrictedText restrictedText, GraphicalElementContext parameter)
     {
-        var textVisual = new TextVisual(restrictedText.Text, restrictedText.Position.ToPoint(), parameter.TextAttributes.GetFontFamily(), parameter.TextAttributes.GetFontSize(), parameter.TextAttributes.TextColor);
+        var textVisual = new TextVisual(restrictedText.Text, restrictedText.Position.ToPoint(), parameter.TextAttributes.GetFontFamily(), parameter.TextAttributes.GetFontSize(), parameter.TextAttributes.TextColor, parameter.TextAttributes.CharacterOrientation);
         parameter.IncreaseBounds(new Rect(restrictedText.Position.ToPoint(), new Size(restrictedText.DeltaWidth, restrictedText.DeltaHeight)));
         if (restrictedText.Final == FinalFlag.Final)
             parameter.FinalizeText(textVisual);

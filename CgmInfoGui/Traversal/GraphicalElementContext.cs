@@ -5,6 +5,7 @@ using Avalonia.Media;
 using CgmInfo.Commands.ApplicationStructureDescriptor;
 using CgmInfo.Commands.Delimiter;
 using CgmInfo.Commands.Enums;
+using CgmInfo.Utilities;
 using CgmInfoGui.ViewModels.Nodes;
 using CgmInfoGui.Visuals;
 using CgmTextAlignment = CgmInfo.Commands.Attributes.TextAlignment;
@@ -25,9 +26,22 @@ public class GraphicalElementContext
 
     public void Add(VisualBase visual)
     {
+        visual.Transform = CurrentTransform;
         Visuals.Add(visual);
         visual.ParentContainer = CurrentLevel;
         CurrentLevel.VisualCount++;
+    }
+
+    public Matrix CurrentTransform { get; private set; } = Matrix.CreateScale(1.0, -1.0);
+    private readonly Stack<Matrix> _stack = new();
+    public void PushTransform(Matrix m)
+    {
+        _stack.Push(CurrentTransform);
+        CurrentTransform = m * CurrentTransform;
+    }
+    public void PopTransform()
+    {
+        CurrentTransform = _stack.Pop();
     }
 
     public VisualContainer CurrentLevel { get; private set; }
@@ -186,6 +200,7 @@ public class GraphicalElementContext
         public double CharacterExpansionFactor { get; internal set; }
         public double CharacterSpacing { get; internal set; }
         public double CharacterHeight { get; internal set; }
+        public MetafileMatrix CharacterOrientation { get; internal set; } = new(1, 0, 0, 1, 0, 0); // identity matrix
         public Color TextColor { get; internal set; }
         public CgmTextAlignment TextAlignment { get; internal set; }
         public TextPathType TextPath { get; internal set; }
@@ -227,8 +242,10 @@ public class GraphicalElementContext
         {
             // FIXME: this is wrong, character height is base to cap, while font size is
             //        from one base to another (including ascenders and descenders).
-            return CharacterHeight;
+            return CharacterHeight / CharacterHeightToFontSize;
         }
+        // 0.716 is an approximation using Arial.
+        internal const double CharacterHeightToFontSize = 0.716;
     }
 
     public sealed class LineAttributeValues

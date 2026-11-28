@@ -2,6 +2,7 @@ using System;
 using CgmInfo.Commands;
 using CgmInfo.Commands.Delimiter;
 using CgmInfo.Commands.GraphicalPrimitives;
+using CgmInfo.Utilities;
 
 namespace CgmInfoGui.ViewModels.Nodes.Sources;
 
@@ -29,4 +30,7 @@ internal sealed class BitonalTileSource : ITileSource
     public int DpiX { get; }
     public int DpiY { get; }
     public int ColorPrecision => 1; // we're black/white; one bit of precision is enough.
+
+    public MetafileColor Foreground => _bitonalTile.CellForegroundColor;
+    public MetafileColor Background => _bitonalTile.CellBackgroundColor;
 }

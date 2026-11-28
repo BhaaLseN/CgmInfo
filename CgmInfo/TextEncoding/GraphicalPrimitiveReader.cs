@@ -289,8 +289,8 @@ namespace CgmInfo.TextEncoding
                 case 3: // T4 1-dimensional
                 case 4: // T4 2-dimensional
                 case 5: // bitmap (uncompressed)
-                    // [null_SDR], for compression types 1-5,
-                    return new StructuredDataRecord([]);
+                    // [null_SDR], for compression types 1-5, which simply has a zero length (handled by the SDR reader)
+                    return reader.ReadStructuredDataRecord();
 
                 case 6: // run length
                     return reader.ReadStructuredDataRecord();

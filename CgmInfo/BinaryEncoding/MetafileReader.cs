@@ -549,6 +549,11 @@ namespace CgmInfo.BinaryEncoding
             // overall length is encoded similar to the string length [ISO/IEC 8632-3 7, Table 1, Note 12/Note 17]
             // (ie. one byte, followed by one word if its 255).
             int length = ReadByte();
+
+            // a NULL record still has a length, but we can skip everything else if we know it's a NULL.
+            if (length == 0)
+                return new([]);
+
             if (length == 255)
                 length = ReadWord();
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -14,14 +15,9 @@ using PdfPixel.Ccitt;
 
 namespace CgmInfoGui.ViewModels.Nodes;
 
-public class ImageNode : NodeBase
+public abstract class ImageNodeBase : NodeBase
 {
-    private readonly ITileSource _tile;
-
-    public ImageNode(ITileSource tileSource)
-    {
-        _tile = tileSource ?? throw new ArgumentNullException(nameof(tileSource));
-    }
+    protected ImageNodeBase() { }
 
     private bool _loading;
     private IImage? _image;
@@ -29,25 +25,9 @@ public class ImageNode : NodeBase
     {
         get
         {
-            if (_image == null && !_loading)
-            {
-                _loading = true;
-                Task.Run(LoadImage).ContinueWith(async i =>
-                {
-                    try
-                    {
-                        Image = await i;
-                    }
-                    catch (Exception ex)
-                    {
-                        LoadError = ex;
-                    }
-                    finally
-                    {
-                        _loading = false;
-                    }
-                });
-            }
+            if (NeedsLoading)
+                TryLoadImage();
+
             return _image;
         }
         private set { SetProperty(ref _image, value); }
@@ -59,7 +39,47 @@ public class ImageNode : NodeBase
         private set { SetProperty(ref _loadError, value); }
     }
 
-    private IImage LoadImage()
+    internal Task TryLoadImage()
+    {
+        _loading = true;
+        return Task.Run(LoadImage).ContinueWith(UpdateImage);
+    }
+    private async Task UpdateImage(Task<IImage> imageSource)
+    {
+        try
+        {
+            Image = await imageSource;
+        }
+        catch (Exception ex)
+        {
+            LoadError = ex;
+        }
+        finally
+        {
+            _loading = false;
+            // this is necessary since TryLoadImage is run as fire&forget, and may return an old value
+            // before the property is updated (while raising the event, still returning null)
+            OnPropertyChanged(nameof(Image));
+        }
+    }
+
+    public bool NeedsLoading => _image == null && !_loading;
+
+    protected abstract Task<IImage> LoadImage();
+
+    public override string DisplayName => "(Image)";
+}
+public class ImageNode : ImageNodeBase
+{
+    private readonly ITileSource _tile;
+
+    public ImageNode(ITileSource tileSource)
+    {
+        _tile = tileSource ?? throw new ArgumentNullException(nameof(tileSource));
+    }
+
+    protected override Task<IImage> LoadImage() => Task.FromResult(LoadImageSync());
+    private IImage LoadImageSync()
     {
         if (_tile.CompressionType == 7)
         {
@@ -200,9 +220,52 @@ public class ImageNode : NodeBase
 
     private static readonly ARGB _black = new() { Alpha = 255, Red = 0, Green = 0, Blue = 0 };
     private static readonly ARGB _white = new() { Alpha = 255, Red = 255, Green = 255, Blue = 255 };
+}
+public class CombinedImageNode : ImageNodeBase
+{
+    private readonly int _pathDirectionTileCount;
+    private readonly int _lineDirectionTileCount;
+    private readonly double _tileWidth;
+    private readonly double _tileHeight;
+    private readonly double _dpiX;
+    private readonly double _dpiY;
+    private readonly IEnumerable<NodeBase> _collectionContainingTheImages;
 
-    public override string DisplayName => "(Image)";
+    public CombinedImageNode(int pathDirectionTileCount, int lineDirectionTileCount, double tileWidth, double tileHeight, double dpiX, double dpiY, IEnumerable<NodeBase> collectionContainingTheImages)
+    {
+        _pathDirectionTileCount = pathDirectionTileCount;
+        _lineDirectionTileCount = lineDirectionTileCount;
+        _tileWidth = tileWidth;
+        _tileHeight = tileHeight;
+        _dpiX = dpiX;
+        _dpiY = dpiY;
+        _collectionContainingTheImages = collectionContainingTheImages;
+    }
 
+    protected override Task<IImage> LoadImage()
+    {
+        var allImageNodes = _collectionContainingTheImages.SelectMany(n => n.Nodes).OfType<ImageNode>().ToArray();
+        var nodesThatNeedLoading = allImageNodes.Where(i => i.NeedsLoading && i.LoadError == null).ToArray();
+        if (nodesThatNeedLoading.Any())
+            Task.WaitAll(nodesThatNeedLoading.Select(n => n.TryLoadImage()).ToArray());
+
+        // TODO: using _dpiX/_dpiY seems incorrect, tiles above tend to be 96 while the values passed in are higher.
+        var rtb = new RenderTargetBitmap(new PixelSize(_pathDirectionTileCount * (int)_tileWidth, _lineDirectionTileCount * (int)_tileHeight), new Vector(96, 96));
+        using (var dc = rtb.CreateDrawingContext())
+        {
+            for (int x = 0; x < _pathDirectionTileCount; x++)
+            {
+                for (int y = 0; y < _lineDirectionTileCount; y++)
+                {
+                    var tile = allImageNodes[x + y * _pathDirectionTileCount];
+                    if (tile.LoadError == null && tile.Image is { } image)
+                        dc.DrawImage(image, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
+                }
+            }
+        }
+
+        return Task.FromResult<IImage>(rtb);
+    }
 }
 internal static class Ext
 {

@@ -22,7 +22,7 @@
         </avaloniaHex:HexEditor.Columns>
       </avaloniaHex:HexEditor>
     </DataTemplate>
-    <DataTemplate DataType="{x:Type nodes:ImageNode}">
+    <DataTemplate DataType="{x:Type nodes:ImageNodeBase}">
       <Grid>
         <Image Source="{Binding Image}" IsVisible="{Binding !LoadError}"/>
         <TextBlock Text="{Binding LoadError.Message}" IsVisible="{Binding !!LoadError}"/>

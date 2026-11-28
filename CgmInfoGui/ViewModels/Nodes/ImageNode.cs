@@ -1,13 +1,16 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using CgmInfo.Commands.Enums;
+using CgmInfo.Utilities;
 using CgmInfoGui.ViewModels.Nodes.Sources;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Tiff;
+using PdfPixel.Ccitt;
 
 namespace CgmInfoGui.ViewModels.Nodes;
 
@@ -86,25 +89,122 @@ public class ImageNode : NodeBase
 
             return new Bitmap(ms);
         }
-        else if (_tile.CompressionType is (>= 2 and <= 5) or 7)
+        else if (_tile.CompressionType == 5) // uncompressed bitmap
         {
-            // we need to create a TIFF header here, otherwise the decoder won't be able to read it.
-            // TIFF will do all the CCITT compressions for us, as well as LZW and uncompressed (Bitmap).
-            using var generator = new TiffGenerator(_tile);
-            using var ms = generator.CreateStream();
+            var bitmap = new WriteableBitmap(new PixelSize(_tile.Width, _tile.Height), new Vector(96, 96), PixelFormat.Rgba8888, AlphaFormat.Unpremul);
+            using (var fb = bitmap.Lock())
+            {
+                byte[] rows = _tile.CompressedCells;
+                if (_tile.IsBlackAndWhite)
+                {
+                    var (foreground, background) = _tile is BitonalTileSource bitonalTile
+                        ? (bitonalTile.Foreground.ToARGB(), bitonalTile.Background.ToARGB())
+                        : (_black, _white);
 
-            // Avalonia (or rather: Skia) has no support for TIFF. Convert to PNG first.
-            using var img = TiffDecoder.Instance.Decode(new SixLabors.ImageSharp.Formats.DecoderOptions(), ms) ?? throw new InvalidOperationException("Couldn't decode TIFF stream.");
-            var pngMS = new MemoryStream();
-            img.Save(pngMS, new PngEncoder());
+                    for (int y = 0; y < _tile.Height; y++)
+                    {
+                        int rowOffset = y * _tile.Width / 8;
+                        for (int x = 0; x < _tile.Width; x++)
+                        {
+                            bool isForeground = !rows[rowOffset + (x / 8)].IsBitSet(x % 8);
+                            var color = isForeground ? foreground : background;
+                            int offset = (y * fb.RowBytes) + (x * 4);
 
-            pngMS.Position = 0;
+                            Marshal.WriteByte(fb.Address, offset + 0, (byte)color.Red);
+                            Marshal.WriteByte(fb.Address, offset + 1, (byte)color.Green);
+                            Marshal.WriteByte(fb.Address, offset + 2, (byte)color.Blue);
+                            Marshal.WriteByte(fb.Address, offset + 3, (byte)color.Alpha);
+                        }
+                    }
+                }
+                else
+                {
+                    // expand to RGBA
+                    byte[] rgba = new byte[rows.Length / 3 * 4];
+                    for (int i = 0, j = 0; i < rows.Length; i += 3, j += 4)
+                    {
+                        rgba[j] = rows[i];
+                        rgba[j + 1] = rows[i + 1];
+                        rgba[j + 2] = rows[i + 2];
+                        rgba[j + 3] = 255;
+                    }
 
-            return new Bitmap(pngMS);
+                    Marshal.Copy(rgba, startIndex: 0, fb.Address, rgba.Length);
+                }
+            }
+
+            return bitmap;
+        }
+        else if (_tile.CompressionType is >= 2 and <= 4)
+        {
+            // Avalonia (or rather: Skia) has no support for TIFF. We'll just build our own.
+            var decoder = new CcittRowDecoder(
+                _tile.CompressedCells,
+                _tile.Width,
+                _tile.Height,
+                blackIs1: false,
+                k: _tile.CompressionType switch
+                {
+                    2 => -1, // CCITT Group 4/T6 is a negative number
+                    3 => 0, // CCITT Group 3/T4 1-dimensional
+                    4 => 1, // CCITT Group 3/T4 2-dimensional with K rows per sync. TODO: is 1 correct?
+                    _ => throw new NotSupportedException("Unreachable"),
+                },
+                endOfLine: false,
+                byteAlign: false,
+                endOfBlock: false);
+
+            // Rows come out packed to 1 bit per pixel, most significant bit first.
+            byte[] rows = new byte[decoder.RowStride * _tile.Height];
+            var bitmap = new WriteableBitmap(new PixelSize(_tile.Width, _tile.Height), new Vector(96, 96), PixelFormat.Rgba8888, AlphaFormat.Unpremul);
+            using (var fb = bitmap.Lock())
+            {
+                for (int row = 0; row < _tile.Height; row++)
+                {
+                    if (!decoder.DecodeNextRow(rows.AsSpan(row * decoder.RowStride, decoder.RowStride)))
+                        break;
+                }
+                if (_tile.IsBlackAndWhite)
+                {
+                    var (foreground, background) = _tile is BitonalTileSource bitonalTile
+                        ? (bitonalTile.Foreground.ToARGB(), bitonalTile.Background.ToARGB())
+                        : (_black, _white);
+
+                    for (int y = 0; y < _tile.Height; y++)
+                    {
+                        int rowOffset = y * decoder.RowStride;
+                        for (int x = 0; x < _tile.Width; x++)
+                        {
+                            bool isForeground = !rows[rowOffset + (x / 8)].IsBitSet(x % 8);
+                            var color = isForeground ? foreground : background;
+                            int offset = (y * fb.RowBytes) + (x * 4);
+
+                            Marshal.WriteByte(fb.Address, offset + 0, (byte)color.Red);
+                            Marshal.WriteByte(fb.Address, offset + 1, (byte)color.Green);
+                            Marshal.WriteByte(fb.Address, offset + 2, (byte)color.Blue);
+                            Marshal.WriteByte(fb.Address, offset + 3, (byte)color.Alpha);
+                        }
+                    }
+                }
+                else
+                {
+                    Marshal.Copy(rows, startIndex: 0, fb.Address, rows.Length);
+                }
+            }
+
+            return bitmap;
         }
 
         throw new NotImplementedException($"Decoding of compression type {_tile.CompressionType} is not implemented yet.");
     }
 
+    private static readonly ARGB _black = new() { Alpha = 255, Red = 0, Green = 0, Blue = 0 };
+    private static readonly ARGB _white = new() { Alpha = 255, Red = 255, Green = 255, Blue = 255 };
+
     public override string DisplayName => "(Image)";
+
+}
+internal static class Ext
+{
+    public static bool IsBitSet(this byte b, int bit) => (b & (0b10000000 >> (bit % 8))) != 0;
 }

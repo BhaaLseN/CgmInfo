@@ -140,22 +140,42 @@ public class VisualCanvas : ItemsControl
 
         _needsRedraw = false;
         Items.Clear();
+        var visualContext = new VisualContext(VdcExtent);
         foreach (var item in _visuals)
         {
             var drawingVisual = new DrawingGroup();
             // TODO: do we need to remember the original visual?
             using (var context = drawingVisual.Open())
-                item.DrawTo(context);
+                item.DrawTo(context, visualContext);
             Items.Add(new DrawingVisual(item, drawingVisual));
         }
     }
 
     public override void Render(DrawingContext drawingContext)
     {
+        // NOTE: VdcExtent is a Rect for convenience. its X/Y (and therefore Left/Top) actually represent the first corner of the VDC (0, 0).
+        //       they need not represent the top-most point nor the left-most point.
+        //       Height and Width can be negative if the coordinate space faces the other way (which is simply the distance to the second corner of the VDC).
+        var coordinateSpace = VdcExtent;
+        double metaHeight = Math.Abs(coordinateSpace.Height);
+        // Step 1: move drawing so minY = 0
+        var normalize = Matrix.CreateTranslation(-coordinateSpace.X, -coordinateSpace.Y);
+        // Step 2: flip Y
+        var flip = Matrix.CreateScale(Math.Sign(coordinateSpace.Width), -Math.Sign(coordinateSpace.Height));
+        // Step 3: move drawing down by metaHeight
+        var translate = Matrix.CreateTranslation(0, metaHeight);
+        var rootTransform = normalize * flip * translate;
+
+        using var _ = drawingContext.PushTransform(rootTransform);
+
+        // paper is drawn in local space.
         var paperBrush = new SolidColorBrush(VisualBase.GetBackgroundColor());
-        // TODO: this should only be the VDC extent, since the image defines the paper size.
-        var paperSize = VdcExtent.Union(GeometryExtent);
-        drawingContext.FillRectangle(paperBrush, paperSize);
+        var paperSize = VdcExtent;
+        // visible geometry fallback in case there's no discernible paper size.
+        // this should be a default from the metafile instead (if missing), but I feel like there should always be something in the back.
+        if (paperSize.Width == 0 || paperSize.Height == 0)
+            paperSize = GeometryExtent;
+        drawingContext.FillRectangle(paperBrush, paperSize.Normalize());
 
         DrawVisuals();
 

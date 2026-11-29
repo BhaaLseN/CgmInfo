@@ -38,7 +38,7 @@ public class EllipseVisual : VisualBase
     public double RadiusY { get; }
     public double Rotation { get; }
 
-    protected internal override void DrawTo(DrawingContext drawingContext)
+    protected internal override void DrawTo(DrawingContext drawingContext, VisualContext visualContext)
     {
         using (drawingContext.PushTransform(Matrix.CreateRotation(Rotation, Center)))
         {

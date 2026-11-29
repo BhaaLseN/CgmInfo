@@ -6,6 +6,7 @@ using CgmInfo.Commands.GraphicalPrimitives;
 using CgmInfo.Commands.MetafileDescriptor;
 using CgmInfo.Commands.PictureDescriptor;
 using CgmInfo.Traversal;
+using CgmInfo.Utilities;
 using CgmInfoGui.Visuals;
 
 namespace CgmInfoGui.Traversal;
@@ -15,6 +16,9 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     public override void AcceptPictureDescriptorVdcExtent(VdcExtent vdcExtent, GraphicalElementContext parameter)
     {
         parameter.SetExtent(vdcExtent.FirstCorner.ToPoint(), vdcExtent.SecondCorner.ToPoint());
+        double xDirection = vdcExtent.FirstCorner.X < vdcExtent.SecondCorner.X ? 1 : 1;
+        double yDirection = vdcExtent.FirstCorner.Y < vdcExtent.SecondCorner.Y ? -1 : 1;
+        parameter.TextAttributes = parameter.TextAttributes with { CharacterOrientation = new MetafileMatrix(xDirection, 0, 0, yDirection, 0, 0) };
     }
 
     public override void AcceptMetafileDescriptorVdcType(VdcType vdcType, GraphicalElementContext parameter)
@@ -24,6 +28,10 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
             parameter.SetExtent(new(0, 0), new(32767, 32767));
         else if (vdcType.Specification == VdcTypeSpecification.Real)
             parameter.SetExtent(new(0.0, 0.0), new(1.0, 1.0));
+    }
+    public override void AcceptMetafileDescriptorFontList(FontList fontList, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { FontList = fontList.Fonts.ToArray() };
     }
 
     public override void AcceptAttributeLineColor(LineColor lineColor, GraphicalElementContext parameter)
@@ -53,6 +61,39 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     public override void AcceptControlMiterLimit(MiterLimit miterLimit, GraphicalElementContext parameter)
     {
         parameter.LineAttributes = parameter.LineAttributes with { MiterLimit = miterLimit.Limit };
+    }
+
+    public override void AcceptAttributeCharacterExpansionFactor(CharacterExpansionFactor characterExpansionFactor, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { CharacterExpansionFactor = characterExpansionFactor.Factor };
+    }
+    public override void AcceptAttributeCharacterHeight(CharacterHeight characterHeight, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { CharacterHeight = characterHeight.Height };
+    }
+    public override void AcceptAttributeCharacterOrientation(CharacterOrientation characterOrientation, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { CharacterOrientation = new MetafileMatrix(characterOrientation.Base.X, characterOrientation.Base.Y, -characterOrientation.Up.X, -characterOrientation.Up.Y, 0, 0) };
+    }
+    public override void AcceptAttributeCharacterSpacing(CharacterSpacing characterSpacing, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { CharacterSpacing = characterSpacing.AdditionalIntercharacterSpace };
+    }
+    public override void AcceptAttributeTextColor(TextColor textColor, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { TextColor = textColor.Color.GetColor() };
+    }
+    public override void AcceptAttributeTextAlignment(TextAlignment textAlignment, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { TextAlignment = textAlignment };
+    }
+    public override void AcceptAttributeTextPath(TextPath textPath, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { TextPath = textPath.Path };
+    }
+    public override void AcceptAttributeTextFontIndex(TextFontIndex textFontIndex, GraphicalElementContext parameter)
+    {
+        parameter.TextAttributes = parameter.TextAttributes with { FontIndex = textFontIndex.Index };
     }
 
     public override void AcceptGraphicalPrimitivePolyline(Polyline polyline, GraphicalElementContext parameter)
@@ -127,10 +168,10 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
 
     public override void AcceptGraphicalPrimitiveText(TextCommand text, GraphicalElementContext parameter)
     {
-        var textVisual = new TextVisual(text.Text, text.Position.ToPoint());
+        var textVisual = new TextVisual(text.Text, text.Position.ToPoint(), parameter.TextAttributes);
         parameter.IncreaseBounds(text.Position.ToPoint());
         if (text.Final == FinalFlag.Final)
-            parameter.LastText = null;
+            parameter.FinalizeText(textVisual);
         else
             parameter.LastText = textVisual;
         parameter.Add(textVisual);
@@ -139,17 +180,21 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     {
         if (parameter.LastText == null)
             return;
+        // TODO: actually create two distinct items, because their text attributes might be different
         var textVisual = parameter.LastText;
         textVisual.Text += appendText.Text;
         if (appendText.Final == FinalFlag.Final)
+        {
             parameter.LastText = null;
+            parameter.FinalizeText(textVisual);
+        }
     }
     public override void AcceptGraphicalPrimitiveRestrictedText(RestrictedText restrictedText, GraphicalElementContext parameter)
     {
-        var textVisual = new TextVisual(restrictedText.Text, restrictedText.Position.ToPoint());
+        var textVisual = new TextVisual(restrictedText.Text, restrictedText.Position.ToPoint(), parameter.TextAttributes);
         parameter.IncreaseBounds(new Rect(restrictedText.Position.ToPoint(), new Size(restrictedText.DeltaWidth, restrictedText.DeltaHeight)));
         if (restrictedText.Final == FinalFlag.Final)
-            parameter.LastText = null;
+            parameter.FinalizeText(textVisual);
         else
             parameter.LastText = textVisual;
         parameter.Add(textVisual);

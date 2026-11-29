@@ -1,0 +1,56 @@
+using Avalonia;
+using CgmInfo.Commands.Enums;
+using CgmInfo.Commands.GraphicalPrimitives;
+using CgmInfo.Commands.MetafileDescriptor;
+using CgmInfo.Commands.PictureDescriptor;
+using CgmInfo.Traversal;
+using CgmInfoGui.Visuals;
+
+namespace CgmInfoGui.Traversal;
+
+public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementContext>
+{
+    public override void AcceptPictureDescriptorVdcExtent(VdcExtent vdcExtent, GraphicalElementContext parameter)
+    {
+        parameter.SetExtent(vdcExtent.FirstCorner.ToPoint(), vdcExtent.SecondCorner.ToPoint());
+    }
+
+    public override void AcceptMetafileDescriptorVdcType(VdcType vdcType, GraphicalElementContext parameter)
+    {
+        // metafile defaults if there's no VDC Extent
+        if (vdcType.Specification == VdcTypeSpecification.Integer)
+            parameter.SetExtent(new(0, 0), new(32767, 32767));
+        else if (vdcType.Specification == VdcTypeSpecification.Real)
+            parameter.SetExtent(new(0.0, 0.0), new(1.0, 1.0));
+    }
+
+    public override void AcceptGraphicalPrimitiveText(TextCommand text, GraphicalElementContext parameter)
+    {
+        var textVisual = new TextVisual(text.Text, text.Position.ToPoint());
+        parameter.IncreaseBounds(text.Position.ToPoint());
+        if (text.Final == FinalFlag.Final)
+            parameter.LastText = null;
+        else
+            parameter.LastText = textVisual;
+        parameter.Add(textVisual);
+    }
+    public override void AcceptGraphicalPrimitiveAppendText(AppendText appendText, GraphicalElementContext parameter)
+    {
+        if (parameter.LastText == null)
+            return;
+        var textVisual = parameter.LastText;
+        textVisual.Text += appendText.Text;
+        if (appendText.Final == FinalFlag.Final)
+            parameter.LastText = null;
+    }
+    public override void AcceptGraphicalPrimitiveRestrictedText(RestrictedText restrictedText, GraphicalElementContext parameter)
+    {
+        var textVisual = new TextVisual(restrictedText.Text, restrictedText.Position.ToPoint());
+        parameter.IncreaseBounds(new Rect(restrictedText.Position.ToPoint(), new Size(restrictedText.DeltaWidth, restrictedText.DeltaHeight)));
+        if (restrictedText.Final == FinalFlag.Final)
+            parameter.LastText = null;
+        else
+            parameter.LastText = textVisual;
+        parameter.Add(textVisual);
+    }
+}

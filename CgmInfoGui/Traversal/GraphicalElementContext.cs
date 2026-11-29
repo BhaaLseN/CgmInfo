@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using Avalonia;
+using Avalonia.Media;
 using CgmInfoGui.Visuals;
 
 namespace CgmInfoGui.Traversal;
@@ -7,6 +10,7 @@ public class GraphicalElementContext
 {
     public TextVisual? LastText { get; set; }
     public VisualRoot Visuals { get; } = new();
+    public LineAttributeBundle LineAttributes { get; internal set; } = new();
 
     public void Add(VisualBase visual)
     {

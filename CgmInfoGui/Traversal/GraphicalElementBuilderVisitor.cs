@@ -1,4 +1,6 @@
+using System.Linq;
 using Avalonia;
+using CgmInfo.Commands.Attributes;
 using CgmInfo.Commands.Enums;
 using CgmInfo.Commands.GraphicalPrimitives;
 using CgmInfo.Commands.MetafileDescriptor;
@@ -24,6 +26,42 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
             parameter.SetExtent(new(0.0, 0.0), new(1.0, 1.0));
     }
 
+    public override void AcceptAttributeLineColor(LineColor lineColor, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with { Color = lineColor.Color.GetColor() };
+    }
+    public override void AcceptAttributeLineType(LineType lineType, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with { Type = lineType.Index };
+    }
+    public override void AcceptAttributeLineWidth(LineWidth lineWidth, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with { Width = lineWidth.Width };
+    }
+    public override void AcceptAttributeLineCap(LineCap lineCap, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with
+        {
+            DashCap = lineCap.DashCapIndicator,
+            LineCap = lineCap.LineCapIndicator,
+        };
+    }
+    public override void AcceptAttributeLineJoin(LineJoin lineJoin, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with { LineJoin = lineJoin.Index };
+    }
+    public override void AcceptControlMiterLimit(MiterLimit miterLimit, GraphicalElementContext parameter)
+    {
+        parameter.LineAttributes = parameter.LineAttributes with { MiterLimit = miterLimit.Limit };
+    }
+
+    public override void AcceptGraphicalPrimitivePolyline(Polyline polyline, GraphicalElementContext parameter)
+    {
+        var line = new LineVisual(polyline.Points.ToPoints(), parameter.LineAttributes);
+        foreach (var point in polyline.Points.Select(p => p.ToPoint()))
+            parameter.IncreaseBounds(point);
+        parameter.Add(line);
+    }
     public override void AcceptGraphicalPrimitiveText(TextCommand text, GraphicalElementContext parameter)
     {
         var textVisual = new TextVisual(text.Text, text.Position.ToPoint());

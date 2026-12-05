@@ -76,6 +76,36 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     public override void AcceptControlMiterLimit(MiterLimit miterLimit, GraphicalElementContext parameter)
     {
         parameter.LineAttributes = parameter.LineAttributes with { MiterLimit = miterLimit.Limit };
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { MiterLimit = miterLimit.Limit };
+    }
+
+    public override void AcceptAttributeEdgeColor(EdgeColor edgeColor, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { Color = edgeColor.Color.GetColor() };
+    }
+    public override void AcceptAttributeEdgeType(EdgeType edgeType, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { Type = edgeType.Index };
+    }
+    public override void AcceptAttributeEdgeWidth(EdgeWidth edgeWidth, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { Width = edgeWidth.Width };
+    }
+    public override void AcceptAttributeEdgeCap(EdgeCap edgeCap, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with
+        {
+            DashCap = edgeCap.DashCapIndicator,
+            LineCap = edgeCap.EdgeCapIndicator,
+        };
+    }
+    public override void AcceptAttributeEdgeJoin(EdgeJoin edgeJoin, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { LineJoin = edgeJoin.Index };
+    }
+    public override void AcceptAttributeEdgeVisibility(EdgeVisibility edgeVisibility, GraphicalElementContext parameter)
+    {
+        parameter.EdgeAttributes = parameter.EdgeAttributes with { EdgeVisible = edgeVisibility.Visibility == OnOffIndicator.On };
     }
 
     public override void AcceptAttributeCharacterExpansionFactor(CharacterExpansionFactor characterExpansionFactor, GraphicalElementContext parameter)
@@ -120,14 +150,14 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
     }
     public override void AcceptGraphicalPrimitiveRectangle(Rectangle rectangle, GraphicalElementContext parameter)
     {
-        var rectVisual = new RectangleVisual(rectangle.FirstCorner.ToPoint(), rectangle.SecondCorner.ToPoint());
+        var rectVisual = new RectangleVisual(rectangle.FirstCorner.ToPoint(), rectangle.SecondCorner.ToPoint(), parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(rectangle.FirstCorner.ToPoint(), rectangle.SecondCorner.ToPoint()));
         parameter.Add(rectVisual);
     }
 
     public override void AcceptGraphicalPrimitivePolygon(Polygon polygon, GraphicalElementContext parameter)
     {
-        var polygonVisual = new LineVisual(polygon.Points.ToPoints(), parameter.LineAttributes, isClosed: true);
+        var polygonVisual = new LineVisual(polygon.Points.ToPoints(), parameter.EdgeAttributes, isClosed: true);
         foreach (var point in polygon.Points.Select(p => p.ToPoint()))
             parameter.IncreaseBounds(point);
         parameter.Add(polygonVisual);
@@ -135,13 +165,13 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
 
     public override void AcceptGraphicalPrimitiveCircle(Circle circle, GraphicalElementContext parameter)
     {
-        var circleVisual = new CircleVisual(circle.Center.ToPoint(), circle.Radius);
+        var circleVisual = new CircleVisual(circle.Center.ToPoint(), circle.Radius, parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(circle.Center.X - circle.Radius, circle.Center.Y - circle.Radius, circle.Radius * 2, circle.Radius * 2));
         parameter.Add(circleVisual);
     }
     public override void AcceptGraphicalPrimitiveCircularArcCenter(CircularArcCenter circularArcCenter, GraphicalElementContext parameter)
     {
-        var arcVisual = new ArcVisual(circularArcCenter.Center.ToPoint(), circularArcCenter.Start.ToPoint(), circularArcCenter.End.ToPoint(), circularArcCenter.Radius, ArcCloseType.None);
+        var arcVisual = new ArcVisual(circularArcCenter.Center.ToPoint(), circularArcCenter.Start.ToPoint(), circularArcCenter.End.ToPoint(), circularArcCenter.Radius, ArcCloseType.None, parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(circularArcCenter.Center.X - circularArcCenter.Radius, circularArcCenter.Center.Y - circularArcCenter.Radius, circularArcCenter.Radius * 2, circularArcCenter.Radius * 2));
         parameter.Add(arcVisual);
     }
@@ -150,7 +180,8 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
         var arcVisual = new ArcVisual
             (circularArcCenterClose.Center.ToPoint(),
             circularArcCenterClose.Start.ToPoint(), circularArcCenterClose.End.ToPoint(),
-            circularArcCenterClose.Radius, circularArcCenterClose.Closure == ArcClosureType.Chord ? ArcCloseType.Chord : ArcCloseType.Pie);
+            circularArcCenterClose.Radius, circularArcCenterClose.Closure == ArcClosureType.Chord ? ArcCloseType.Chord : ArcCloseType.Pie,
+            parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(circularArcCenterClose.Center.X - circularArcCenterClose.Radius, circularArcCenterClose.Center.Y - circularArcCenterClose.Radius, circularArcCenterClose.Radius * 2, circularArcCenterClose.Radius * 2));
         parameter.Add(arcVisual);
     }
@@ -159,7 +190,8 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
         var arcVisual = new ArcVisual(
             ellipticalArc.Center.ToPoint(),
             ellipticalArc.FirstConjugateDiameter.ToPoint(), ellipticalArc.SecondConjugateDiameter.ToPoint(),
-            ellipticalArc.Start.ToPoint(), ellipticalArc.End.ToPoint(), ArcCloseType.None);
+            ellipticalArc.Start.ToPoint(), ellipticalArc.End.ToPoint(), ArcCloseType.None,
+            parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(arcVisual.Center.X - arcVisual.RadiusX, arcVisual.Center.Y - arcVisual.RadiusY, arcVisual.RadiusX * 2, arcVisual.RadiusY * 2));
         parameter.Add(arcVisual);
     }
@@ -168,13 +200,14 @@ public class GraphicalElementBuilderVisitor : CommandVisitor<GraphicalElementCon
         var arcVisual = new ArcVisual(
             ellipticalArcClose.Center.ToPoint(),
             ellipticalArcClose.FirstConjugateDiameter.ToPoint(), ellipticalArcClose.SecondConjugateDiameter.ToPoint(),
-            ellipticalArcClose.Start.ToPoint(), ellipticalArcClose.End.ToPoint(), ellipticalArcClose.Closure == ArcClosureType.Chord ? ArcCloseType.Chord : ArcCloseType.Pie);
+            ellipticalArcClose.Start.ToPoint(), ellipticalArcClose.End.ToPoint(), ellipticalArcClose.Closure == ArcClosureType.Chord ? ArcCloseType.Chord : ArcCloseType.Pie,
+            parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(arcVisual.Center.X - arcVisual.RadiusX, arcVisual.Center.Y - arcVisual.RadiusY, arcVisual.RadiusX * 2, arcVisual.RadiusY * 2));
         parameter.Add(arcVisual);
     }
     public override void AcceptGraphicalPrimitiveEllipse(Ellipse ellipse, GraphicalElementContext parameter)
     {
-        var ellipseVisual = new EllipseVisual(ellipse.Center.ToPoint(), ellipse.FirstConjugateDiameter.ToPoint(), ellipse.SecondConjugateDiameter.ToPoint());
+        var ellipseVisual = new EllipseVisual(ellipse.Center.ToPoint(), ellipse.FirstConjugateDiameter.ToPoint(), ellipse.SecondConjugateDiameter.ToPoint(), parameter.EdgeAttributes);
         parameter.IncreaseBounds(new Rect(
             ellipseVisual.Center.X - ellipseVisual.RadiusX, ellipseVisual.Center.Y - ellipseVisual.RadiusY,
             ellipseVisual.RadiusX * 2, ellipseVisual.RadiusY * 2));

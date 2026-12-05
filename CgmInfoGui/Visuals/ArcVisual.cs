@@ -6,21 +6,22 @@ namespace CgmInfoGui.Visuals;
 
 public class ArcVisual : VisualBase
 {
-    private ArcVisual(Point center, Point start, Point end, ArcCloseType closeType)
+    private ArcVisual(Point center, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
     {
         Center = center;
         Start = start;
         End = end;
         CloseType = closeType;
+        EdgeAttributes = edgeAttributes;
     }
-    public ArcVisual(Point center, Point start, Point end, double radius, ArcCloseType closeType)
-        : this(center, start, end, closeType)
+    public ArcVisual(Point center, Point start, Point end, double radius, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
+        : this(center, start, end, closeType, edgeAttributes)
     {
         RadiusY = RadiusX = radius;
     }
 
-    public ArcVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, Point start, Point end, ArcCloseType closeType)
-        : this(center, start, end, closeType)
+    public ArcVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
+        : this(center, start, end, closeType, edgeAttributes)
     {
         // figure out the actual ellipse vectors from the center
         double ux = firstConjugateDiameter.X - center.X;
@@ -51,6 +52,7 @@ public class ArcVisual : VisualBase
     public double Rotation { get; }
     public ArcCloseType CloseType { get; }
     public SweepDirection Sweep { get; }
+    public EdgeAttributeBundle EdgeAttributes { get; }
 
     private Point GetEllipseIntersection(Vector direction)
     {
@@ -98,13 +100,12 @@ public class ArcVisual : VisualBase
 
         if (sweepAngle == 0)
         {
-            // FIXME: use EDGE* and INTERIOR* here.
-            drawingContext.DrawEllipse(null, GetBlack(), Center, RadiusX, RadiusY);
+            // FIXME: use INTERIOR* here.
+            drawingContext.DrawEllipse(null, EdgeAttributes.GetPen(GetColorTransform()), Center, RadiusX, RadiusY);
         }
         else
         {
             var geo = new StreamGeometry();
-
             using (var ctx = geo.Open())
             {
                 ctx.BeginFigure(startPoint, isFilled: CloseType != ArcCloseType.None);
@@ -122,8 +123,8 @@ public class ArcVisual : VisualBase
 
                 ctx.EndFigure(isClosed: CloseType != ArcCloseType.None);
             }
-            // FIXME: use EDGE* and INTERIOR* here.
-            drawingContext.DrawGeometry(null, GetBlack(), geo);
+            // FIXME: use INTERIOR* here.
+            drawingContext.DrawGeometry(null, EdgeAttributes.GetPen(GetColorTransform()), geo);
         }
     }
 }

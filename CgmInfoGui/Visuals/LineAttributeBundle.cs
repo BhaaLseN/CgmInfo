@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace CgmInfoGui.Visuals;
 
-public sealed record class LineAttributeBundle(
+public record class LineAttributeBundle(
     Color Color,
     double Width,
     int Type,
@@ -64,7 +64,7 @@ public sealed record class LineAttributeBundle(
         { 4, pen => pen.LineJoin = PenLineJoin.Bevel },
     };
 
-    public IPen GetPen(IColorTransform colorTransform)
+    public virtual IPen? GetPen(IColorTransform colorTransform)
     {
         var pen = new Pen(new SolidColorBrush(colorTransform.Transform(Color)), Width);
 

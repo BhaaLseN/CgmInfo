@@ -20,6 +20,7 @@ public class GraphicalElementContext
     public VisualRoot Visuals { get; } = new();
 
     public LineAttributeBundle LineAttributes { get; internal set; } = new();
+    public EdgeAttributeBundle EdgeAttributes { get; internal set; } = new();
     public TextAttributeBundle TextAttributes { get; internal set; } = new();
 
     public void Add(VisualBase visual)

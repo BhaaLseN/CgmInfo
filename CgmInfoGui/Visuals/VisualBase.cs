@@ -10,13 +10,6 @@ public abstract class VisualBase
 
     protected internal abstract void DrawTo(DrawingContext drawingContext, VisualContext visualContext);
 
-    private static readonly Lazy<Pen> Black = new(() =>
-    {
-        var black = new Pen(Brushes.Black, 1);
-        return black;
-    });
-    protected static Pen GetBlack() => Black.Value;
-
     // TODO: this might not work with dynamic theme changes.
     private static readonly Lazy<Color> ForegroundColor = new(() => Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Colors.LightGray : Colors.DarkGray);
     protected internal static Color GetForegroundColor() => ForegroundColor.Value;

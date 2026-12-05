@@ -17,12 +17,21 @@ public abstract class VisualBase
     });
     protected static Pen GetBlack() => Black.Value;
 
-    // FIXME: figure out a useful way of inverting color in dark theme.
-    private static readonly Lazy<Color> ForegroundColor = new(() => /*App.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Colors.LightGray :*/ Colors.Black);
+    // TODO: this might not work with dynamic theme changes.
+    private static readonly Lazy<Color> ForegroundColor = new(() => Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Colors.LightGray : Colors.DarkGray);
     protected internal static Color GetForegroundColor() => ForegroundColor.Value;
 
-    private static readonly Lazy<Color> BackgroundColor = new(() => /*App.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Colors.Black :*/ Colors.LightGray);
+    private static readonly Lazy<Color> BackgroundColor = new(() => Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Colors.DarkGray : Colors.LightGray);
     protected internal static Color GetBackgroundColor() => BackgroundColor.Value;
+
+    private static readonly Lazy<IColorTransform> ColorTransform = new(() => Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? IColorTransform.Dark : IColorTransform.Light);
+    protected internal static IColorTransform GetColorTransform() => ColorTransform.Value;
+
+    protected static IBrush GetSolidBrush(Color color)
+    {
+        var brushColor = GetColorTransform().Transform(color);
+        return new SolidColorBrush(brushColor);
+    }
 
     public static double RadiansToDegrees(double rad)
     {

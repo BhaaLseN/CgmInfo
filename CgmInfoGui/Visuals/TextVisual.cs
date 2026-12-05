@@ -22,7 +22,7 @@ public class TextVisual : VisualBase
 
     protected internal override void DrawTo(DrawingContext drawingContext, VisualContext visualContext)
     {
-        var formattedText = CreateFormattedText(new SolidColorBrush(TextAttributes.TextColor));
+        var formattedText = CreateFormattedText(GetSolidBrush(TextAttributes.TextColor));
         // VdcExtent.Height represents the Y-diration.
         // offset by character height if negative, since FormattedText has top/left origin while the metafile text has bottom/left;
         // and the global transform flips it over if we're negative.

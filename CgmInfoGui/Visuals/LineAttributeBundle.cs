@@ -64,9 +64,9 @@ public sealed record class LineAttributeBundle(
         { 4, pen => pen.LineJoin = PenLineJoin.Bevel },
     };
 
-    public IPen GetPen()
+    public IPen GetPen(IColorTransform colorTransform)
     {
-        var pen = new Pen(new SolidColorBrush(Color), Width);
+        var pen = new Pen(new SolidColorBrush(colorTransform.Transform(Color)), Width);
 
         if (DashStyleModifications.TryGetValue(Type, out var dashStyleMod))
             dashStyleMod(pen);

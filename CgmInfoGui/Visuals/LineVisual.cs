@@ -26,6 +26,6 @@ public class LineVisual : VisualBase
             ctx.BeginFigure(points[0], isFilled: false);
             ctx.PolyLineTo(points[1..], isStroked: true);
         }
-        drawingContext.DrawGeometry(null, LineAttributes.GetPen(), geo);
+        drawingContext.DrawGeometry(null, LineAttributes.GetPen(GetColorTransform()), geo);
     }
 }

@@ -6,7 +6,7 @@ namespace CgmInfoGui.Visuals;
 
 public class EllipseVisual : VisualBase
 {
-    public EllipseVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, EdgeAttributeBundle edgeAttributes)
+    public EllipseVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, EdgeAttributeBundle edgeAttributes, FillAttributeBundle fillAttributes)
     {
         Center = center;
         FirstConjugateDiameter = firstConjugateDiameter;
@@ -30,6 +30,7 @@ public class EllipseVisual : VisualBase
 
         Rotation = 0.5 * Math.Atan2(2 * xyCorrelation, xSpread - ySpread);
         EdgeAttributes = edgeAttributes;
+        FillAttributes = fillAttributes;
     }
     public Point Center { get; }
     public Point FirstConjugateDiameter { get; }
@@ -40,14 +41,14 @@ public class EllipseVisual : VisualBase
     public double Rotation { get; }
 
     public EdgeAttributeBundle EdgeAttributes { get; }
+    public FillAttributeBundle FillAttributes { get; }
 
     protected internal override void DrawTo(DrawingContext drawingContext, VisualContext visualContext)
     {
         using (drawingContext.PushTransform(Matrix.CreateRotation(Rotation, Center)))
         {
-            // FIXME: use INTERIOR* here.
             drawingContext.DrawEllipse(
-                null,
+                FillAttributes.GetBrush(GetColorTransform()),
                 EdgeAttributes.GetPen(GetColorTransform()),
                 Center,
                 RadiusX,

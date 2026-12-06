@@ -5,20 +5,21 @@ namespace CgmInfoGui.Visuals;
 
 public class RectangleVisual : VisualBase
 {
-    public RectangleVisual(Point firstCorner, Point secondCorner, EdgeAttributeBundle edgeAttributes)
+    public RectangleVisual(Point firstCorner, Point secondCorner, EdgeAttributeBundle edgeAttributes, FillAttributeBundle fillAttributes)
     {
         FirstCorner = firstCorner;
         SecondCorner = secondCorner;
         EdgeAttributes = edgeAttributes;
+        FillAttributes = fillAttributes;
     }
 
     public Point FirstCorner { get; }
     public Point SecondCorner { get; }
     public EdgeAttributeBundle EdgeAttributes { get; }
+    public FillAttributeBundle FillAttributes { get; }
 
     protected internal override void DrawTo(DrawingContext drawingContext, VisualContext visualContext)
     {
-        // FIXME: use INTERIOR* here.
-        drawingContext.DrawRectangle(null, EdgeAttributes.GetPen(GetColorTransform()), new Rect(FirstCorner, SecondCorner));
+        drawingContext.DrawRectangle(FillAttributes.GetBrush(GetColorTransform()), EdgeAttributes.GetPen(GetColorTransform()), new Rect(FirstCorner, SecondCorner));
     }
 }

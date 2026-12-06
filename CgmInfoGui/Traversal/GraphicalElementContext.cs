@@ -21,6 +21,7 @@ public class GraphicalElementContext
 
     public LineAttributeBundle LineAttributes { get; internal set; } = new();
     public EdgeAttributeBundle EdgeAttributes { get; internal set; } = new();
+    public FillAttributeBundle FillAttributes { get; internal set; } = new();
     public TextAttributeBundle TextAttributes { get; internal set; } = new();
 
     public void Add(VisualBase visual)

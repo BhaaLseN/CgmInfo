@@ -6,22 +6,23 @@ namespace CgmInfoGui.Visuals;
 
 public class ArcVisual : VisualBase
 {
-    private ArcVisual(Point center, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
+    private ArcVisual(Point center, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes, FillAttributeBundle fillAttributes)
     {
         Center = center;
         Start = start;
         End = end;
         CloseType = closeType;
         EdgeAttributes = edgeAttributes;
+        FillAttributes = fillAttributes;
     }
-    public ArcVisual(Point center, Point start, Point end, double radius, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
-        : this(center, start, end, closeType, edgeAttributes)
+    public ArcVisual(Point center, Point start, Point end, double radius, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes, FillAttributeBundle fillAttributes)
+        : this(center, start, end, closeType, edgeAttributes, fillAttributes)
     {
         RadiusY = RadiusX = radius;
     }
 
-    public ArcVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes)
-        : this(center, start, end, closeType, edgeAttributes)
+    public ArcVisual(Point center, Point firstConjugateDiameter, Point secondConjugateDiameter, Point start, Point end, ArcCloseType closeType, EdgeAttributeBundle edgeAttributes, FillAttributeBundle fillAttributes)
+        : this(center, start, end, closeType, edgeAttributes, fillAttributes)
     {
         // figure out the actual ellipse vectors from the center
         double ux = firstConjugateDiameter.X - center.X;
@@ -53,6 +54,7 @@ public class ArcVisual : VisualBase
     public ArcCloseType CloseType { get; }
     public SweepDirection Sweep { get; }
     public EdgeAttributeBundle EdgeAttributes { get; }
+    public FillAttributeBundle FillAttributes { get; }
 
     private Point GetEllipseIntersection(Vector direction)
     {
@@ -100,8 +102,7 @@ public class ArcVisual : VisualBase
 
         if (sweepAngle == 0)
         {
-            // FIXME: use INTERIOR* here.
-            drawingContext.DrawEllipse(null, EdgeAttributes.GetPen(GetColorTransform()), Center, RadiusX, RadiusY);
+            drawingContext.DrawEllipse(FillAttributes.GetBrush(GetColorTransform()), EdgeAttributes.GetPen(GetColorTransform()), Center, RadiusX, RadiusY);
         }
         else
         {
@@ -123,8 +124,7 @@ public class ArcVisual : VisualBase
 
                 ctx.EndFigure(isClosed: CloseType != ArcCloseType.None);
             }
-            // FIXME: use INTERIOR* here.
-            drawingContext.DrawGeometry(null, EdgeAttributes.GetPen(GetColorTransform()), geo);
+            drawingContext.DrawGeometry(FillAttributes.GetBrush(GetColorTransform()), EdgeAttributes.GetPen(GetColorTransform()), geo);
         }
     }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia.Media;
 using CgmInfo.Utilities;
 using AvaloniaPoint = Avalonia.Point;
+using AvaloniaVector = Avalonia.Vector;
 
 namespace CgmInfoGui;
 
@@ -12,6 +13,10 @@ public static class MetafileUIExtensions
     public static AvaloniaPoint ToPoint(this MetafilePoint point)
     {
         return new AvaloniaPoint(point.X, point.Y);
+    }
+    public static AvaloniaVector ToVector(this MetafilePoint point)
+    {
+        return new AvaloniaVector(point.X, point.Y);
     }
     public static AvaloniaPoint[] ToPoints(this MetafilePoint[] points)
     {
@@ -30,6 +35,19 @@ public static class MetafileUIExtensions
         {
             return Colors.HotPink;
         }
+    }
+    public static Color[,] ToColorArray(this MetafileColor[] colorArray, int width, int height)
+    {
+        var colors = new Color[width, height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                colors[x, y] = colorArray[x + (y * width)].GetColor();
+            }
+        }
+
+        return colors;
     }
 
     public static void PolyLineTo(this StreamGeometryContext context, IEnumerable<AvaloniaPoint> points, bool isStroked)

@@ -14,6 +14,7 @@ using CgmInfo.Commands.Segment;
 using CgmInfo.Traversal;
 using CgmInfoGui.ViewModels.Nodes;
 using CgmInfoGui.ViewModels.Nodes.Sources;
+using CgmInfoGui.Visuals;
 
 namespace CgmInfoGui.Traversal;
 
@@ -888,6 +889,7 @@ public class ViewModelBuilderVisitor : ICommandVisitor<MetafileContext>
     {
         var patternTableNode = parameter.AddNode("PATTERN TABLE: {0} ({1} by {2})",
             patternTable.Index, patternTable.Height, patternTable.Width);
+        patternTableNode.Add(new DrawingNode(Avalonia.Threading.Dispatcher.UIThread.Invoke(() => new Avalonia.Media.DrawingImage(FillAttributeBundle.CreatePatternDrawing(patternTable.Colors.ToColorArray(patternTable.Width, patternTable.Height))))));
         patternTableNode.Nodes.AddRange(patternTable.Colors.Select(c => new SimpleNode(c.ToString())));
     }
     public void AcceptAttributePatternSize(PatternSize patternSize, MetafileContext parameter)

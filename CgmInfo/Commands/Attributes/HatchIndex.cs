@@ -42,7 +42,7 @@ namespace CgmInfo.Commands.Attributes
             { 12, "Rubber, Plastic and Electrical Insulation" },
             { 13, "Cork, Felt, Fabric, Leather and Fibre" },
             { 14, "Thermal Insulation" },
-            { 15, "Titanium and refi-actory material" },
+            { 15, "Titanium and refractory material" },
             { 16, "Marble, Slate, Porcelain, Glass, etc." },
             { 17, "Earth" },
             { 18, "Sand" },

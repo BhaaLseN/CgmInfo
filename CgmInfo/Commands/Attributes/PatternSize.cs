@@ -6,11 +6,11 @@ namespace CgmInfo.Commands.Attributes
     [TextToken("PATSIZE")]
     public class PatternSize : Command
     {
-        public PatternSize(MetafilePoint width, MetafilePoint height)
+        public PatternSize(MetafilePoint height, MetafilePoint width)
             : base(5, 33)
         {
-            Width = width;
             Height = height;
+            Width = width;
         }
 
         public MetafilePoint Width { get; }
